@@ -25,15 +25,27 @@ final class AudioSessionHold {
     private var holding = false
 
     private init() {
-        let silence = AVAudioSourceNode { isSilence, _, _, buffers in
+        let silence = Self.makeSilence()
+        engine.attach(silence)
+        engine.connect(silence, to: engine.mainMixerNode, format: nil)
+    }
+
+    /// The node that renders the silence, built outside the main actor on purpose.
+    ///
+    /// Core Audio calls its render block on its own real-time thread. Written inline in `init`, the
+    /// block belonged to the main actor -- this class's isolation -- and under Swift 6 the runtime
+    /// checks that on every call, so the first one stopped the app the moment a pause started the
+    /// hold (corsair on Apple TV, 28 Nov 2026: EXC_BREAKPOINT in swift_task_checkIsolated).
+    /// Being `nonisolated`, the closure made here belongs to no actor, and it touches nothing but the
+    /// buffers it is handed.
+    private nonisolated static func makeSilence() -> AVAudioSourceNode {
+        AVAudioSourceNode { isSilence, _, _, buffers in
             for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
                 if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
             }
             isSilence.pointee = true
             return noErr
         }
-        engine.attach(silence)
-        engine.connect(silence, to: engine.mainMixerNode, format: nil)
     }
 
     /// Starts rendering silence. Called immediately before VLC is asked to pause, so the session is
