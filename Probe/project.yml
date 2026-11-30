@@ -1,0 +1,40 @@
+name: RemoteProbe
+options:
+  bundleIdPrefix: com.digitaldementia
+  deploymentTarget:
+    tvOS: "17.0"
+packages:
+  VideoPlayerKit:
+    path: ..
+targets:
+  RemoteProbe:
+    type: application
+    platform: tvOS
+    sources: [RemoteProbe]
+    dependencies:
+      - package: VideoPlayerKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGNING_ALLOWED: NO
+  RemoteProbeUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [RemoteProbeUITests]
+    dependencies:
+      - target: RemoteProbe
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  RemoteProbe:
+    build:
+      targets:
+        RemoteProbe: all
+        RemoteProbeUITests: [test]
+    test:
+      targets: [RemoteProbeUITests]
