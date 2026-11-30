@@ -29,7 +29,7 @@ import ObjectiveC
 /// the SwiftUI tree -- because SwiftUI turns it into a move command before UIKit routes it. The
 /// same focused view in a window without SwiftUI receives every arrow. The only point a click is
 /// still visible is the window's `sendEvent`, which runs before any of that. October's attempt
-/// (corsair bf3043d4) used tap recognisers and so could never have worked, wherever they were hung.
+/// (corsair 8d0dc638) used tap recognisers and so could never have worked, wherever they were hung.
 ///
 /// SwiftUI's window is a plain `UIWindow` it creates itself, so to override `sendEvent` the window
 /// *instance* is moved to a subclass that adds the override and no stored state -- the mechanism
