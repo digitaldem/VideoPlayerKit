@@ -20,8 +20,10 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
     let isMuted: Bool
     let seekInterval: Int
     let skippable: [SkipRange]
+    /// Seconds from the start to open at -- a resume point. Read once, when the player is built.
+    let startAt: Int?
 
-    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = []) {
+    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil) {
         self.profile = profile
         self.url = URL(string: url) ?? URL(string: "https://invalid-url")!
         self.referer = URL(string: referer)
@@ -29,6 +31,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
         self.isMuted = isMuted
         self.seekInterval = seekInterval
         self.skippable = skippable
+        self.startAt = startAt
     }
 
     func makeUIViewController(context: Context) -> VLCPlayerViewController {
@@ -44,7 +47,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
 
         let controller = VLCPlayerViewController()
         controller.seekInterval = seekInterval
-        let player = profile.vlc.createPlayer(url: url, referer: referer)
+        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt)
 
         let isLiveStream = self.isLive
         controller.onSeek = { [weak coordinator = context.coordinator] interval in

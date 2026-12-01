@@ -17,8 +17,10 @@ struct NSViewVLCPlayer: NSViewRepresentable {
     let isMuted: Bool
     let seekInterval: Int
     let skippable: [SkipRange]
+    /// Seconds from the start to open at -- a resume point. Read once, when the player is built.
+    let startAt: Int?
 
-    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = []) {
+    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil) {
         self.profile = profile
         self.url = URL(string: url) ?? URL(string: "https://invalid-url")!
         self.referer = URL(string: referer)
@@ -26,13 +28,14 @@ struct NSViewVLCPlayer: NSViewRepresentable {
         self.isMuted = isMuted
         self.seekInterval = seekInterval
         self.skippable = skippable
+        self.startAt = startAt
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> PlayerContainerView {
         let containerView = PlayerContainerView()
-        let player = profile.vlc.createPlayer(url: url, referer: referer)
+        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt)
 
         player.drawable = containerView
         player.audio?.isMuted = isMuted

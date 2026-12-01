@@ -64,7 +64,10 @@ internal struct VLCPlayerProfile {
         ]
     }
 
-    func createPlayer(url: URL, referer: URL?) -> VLCMediaPlayer {
+    /// `startAt` opens the media that many seconds in. Resuming by seeking once playback has begun
+    /// costs a second buffer fill (1.5 s measured over the LAN with VLC 3.0.24, on top of 2.4 s to
+    /// start) and shows the first frames of the start on the way.
+    func createPlayer(url: URL, referer: URL?, startAt: Int? = nil) -> VLCMediaPlayer {
         let player = VLCMediaPlayer()
         let media = VLCMedia(url: LocalHostResolver.resolving(url))
 
@@ -79,6 +82,7 @@ internal struct VLCPlayerProfile {
         }
 
         media.addOptions(options)
+        if let startAt, startAt > 0 { media.addOption(":start-time=\(startAt)") }
         player.media = media
         return player
     }

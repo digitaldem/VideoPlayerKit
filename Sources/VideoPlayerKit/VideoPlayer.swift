@@ -7,10 +7,10 @@ import SwiftUI
 
 @MainActor
 @ViewBuilder
-public func VideoPlayer(profile: VideoPlayerProfile = .precise, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int = 30, skippable: [SkipRange] = []) -> some View {
+public func VideoPlayer(profile: VideoPlayerProfile = .precise, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int = 30, skippable: [SkipRange] = [], startAt: Int? = nil) -> some View {
     #if canImport(UIKit)
-    UIViewVLCPlayer(profile: profile, url: url, referer: referer, isLive: isLive, isMuted: isMuted, seekInterval: seekInterval, skippable: skippable)
+    UIViewVLCPlayer(profile: profile, url: url, referer: referer, isLive: isLive, isMuted: isMuted, seekInterval: seekInterval, skippable: skippable, startAt: startAt)
     #elseif canImport(AppKit)
-    NSViewVLCPlayer(profile: profile, url: url, referer: referer, isLive: isLive, isMuted: isMuted, seekInterval: seekInterval, skippable: skippable)
+    NSViewVLCPlayer(profile: profile, url: url, referer: referer, isLive: isLive, isMuted: isMuted, seekInterval: seekInterval, skippable: skippable, startAt: startAt)
     #endif
 }

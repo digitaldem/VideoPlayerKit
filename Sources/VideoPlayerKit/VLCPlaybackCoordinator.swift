@@ -172,9 +172,14 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
     /// or the stream opens mid-file. An absolute position says what is meant.
     ///
     /// Only meaningful on seekable media; a live stream has no fixed start to count from.
+    ///
+    /// A seek to where playback already is does nothing. A player opened at its resume point still
+    /// receives the resume seek apps send once playback starts, and carrying it out would throw away
+    /// the buffer it has just filled for a jump of a few frames.
     func performSeek(toSeconds seconds: Int) {
         guard let mediaPlayer, mediaPlayer.isSeekable else { return }
         let clamped = max(0, seconds)
+        guard abs(Int(mediaPlayer.time.intValue) - clamped * 1000) > 2000 else { return }
         mediaPlayer.time = VLCTime(int: Int32(clamped * 1000))
     }
 
