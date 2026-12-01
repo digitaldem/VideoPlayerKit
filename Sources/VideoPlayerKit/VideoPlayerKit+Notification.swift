@@ -18,4 +18,7 @@ public extension Notification.Name {
     static let playerTogglePlayPause = Notification.Name("com.digitaldementia.VideoPlayerKit.playerTogglePlayPause")
     static let playerTriggerReload = Notification.Name("com.digitaldementia.VideoPlayerKit.playerTriggerReload")
     static let playerSeek = Notification.Name("com.digitaldementia.VideoPlayerKit.playerSeek")
+    /// Playback entered or left a `SkipRange`. userInfo: `"active"` (Bool), and while active
+    /// `"end"` (Int, seconds) -- where a skip would land.
+    static let playerSkippableChanged = Notification.Name("com.digitaldementia.VideoPlayerKit.playerSkippableChanged")
 }

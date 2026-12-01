@@ -16,14 +16,16 @@ struct NSViewVLCPlayer: NSViewRepresentable {
     let isLive: Bool
     let isMuted: Bool
     let seekInterval: Int
+    let skippable: [SkipRange]
 
-    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int) {
+    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = []) {
         self.profile = profile
         self.url = URL(string: url) ?? URL(string: "https://invalid-url")!
         self.referer = URL(string: referer)
         self.isLive = isLive
         self.isMuted = isMuted
         self.seekInterval = seekInterval
+        self.skippable = skippable
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -43,6 +45,7 @@ struct NSViewVLCPlayer: NSViewRepresentable {
         context.coordinator.isLive = isLive
         context.coordinator.isMuted = isMuted
         context.coordinator.seekInterval = seekInterval
+        context.coordinator.skipRanges = skippable
 
         if (isLive) {
             context.coordinator.reloadObserver = NotificationCenter.default.addObserver(
@@ -72,11 +75,15 @@ struct NSViewVLCPlayer: NSViewRepresentable {
             ) { [weak coordinator = context.coordinator] notification in
                 // "position" is an absolute number of seconds from the start; "interval" is a
                 // relative jump. Position wins when both are given.
+                // "skip" asks for the end of the break playback is in, when it is in one.
                 let absolutePosition = notification.userInfo?["position"] as? Int
                 let explicitInterval = notification.userInfo?["interval"] as? Int
+                let skip = notification.userInfo?["skip"] as? Bool ?? false
                 MainActor.assumeIsolated {
                     if let absolutePosition {
                         coordinator?.performSeek(toSeconds: absolutePosition)
+                    } else if skip, coordinator?.skipCurrentRange() == true {
+                        return
                     } else {
                         coordinator?.performSeek(interval: explicitInterval ?? coordinator?.seekInterval ?? 30)
                     }
@@ -91,6 +98,8 @@ struct NSViewVLCPlayer: NSViewRepresentable {
 
     func updateNSView(_ nsView: PlayerContainerView, context: Context) {
         context.coordinator.player?.audio?.isMuted = isMuted
+        // The breaks can arrive after the player is built; the coordinator ignores an unchanged list.
+        context.coordinator.skipRanges = skippable
     }
 
     static func dismantleNSView(_ nsView: PlayerContainerView, coordinator: Coordinator) {

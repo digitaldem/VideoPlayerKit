@@ -14,6 +14,7 @@ final class VideoPlayerKitTests: XCTestCase {
             .playerPlaybackStopped,
             .playerPlaybackTimeChanged,
             .playerSeek,
+            .playerSkippableChanged,
             .playerTogglePlayPause,
             .playerTriggerReload
         ]
@@ -32,6 +33,7 @@ final class VideoPlayerKitTests: XCTestCase {
             .playerPlaybackStopped,
             .playerPlaybackTimeChanged,
             .playerSeek,
+            .playerSkippableChanged,
             .playerTogglePlayPause,
             .playerTriggerReload
         ]
@@ -351,4 +353,16 @@ final class VideoPlayerKitTests: XCTestCase {
         }
     }
     #endif
+
+    func testSkipRangeContainsFromStartToASecondBeforeTheEnd() {
+        let breaks = [SkipRange(start: 600, end: 750), SkipRange(start: 1800, end: 1830)]
+        XCTAssertNil(breaks.containing(599.9))
+        XCTAssertEqual(breaks.containing(600), breaks[0])
+        XCTAssertEqual(breaks.containing(748.9), breaks[0])
+        // A skip lands on the end; a frame short of it is not still "inside".
+        XCTAssertNil(breaks.containing(749.5))
+        XCTAssertEqual(breaks.containing(1815), breaks[1])
+        XCTAssertNil(breaks.containing(2000))
+        XCTAssertNil([SkipRange]().containing(10))
+    }
 }

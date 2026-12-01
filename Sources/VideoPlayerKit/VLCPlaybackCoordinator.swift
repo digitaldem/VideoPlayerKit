@@ -19,6 +19,17 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
     var isMuted = false
     var seekInterval = 30
 
+    /// Ad breaks and the like, in seconds from the start; see `SkipRange`.
+    var skipRanges: [SkipRange] = [] {
+        didSet {
+            guard skipRanges != oldValue else { return }
+            updateSkippable(atMS: lastPositionMS)
+        }
+    }
+    /// The range playback was last reported inside, so `playerSkippableChanged` fires on a change
+    /// rather than on every time tick.
+    private var activeSkip: SkipRange?
+
     /// Only live streams are auto-recovered. Reloading a VOD stream would restart it from zero,
     /// which is far worse than showing the error and letting the viewer decide.
     var isLive = false
@@ -133,6 +144,25 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
         } else if interval < 0 {
             mediaPlayer.jumpBackward(Int32(-interval))
         }
+    }
+
+    /// Jumps to the end of the range playback is in. False when it is in none, so the caller can
+    /// fall back to an ordinary jump. Reads the player's own clock rather than the last tick, which
+    /// can be most of a second old.
+    func skipCurrentRange() -> Bool {
+        guard let mediaPlayer, mediaPlayer.isSeekable,
+              let range = skipRanges.containing(Double(mediaPlayer.time.intValue) / 1000) else { return false }
+        performSeek(toSeconds: Int(range.end.rounded(.up)))
+        return true
+    }
+
+    private func updateSkippable(atMS ms: Int) {
+        let now = skipRanges.containing(Double(ms) / 1000)
+        guard now != activeSkip else { return }
+        activeSkip = now
+        var info: [String: Any] = ["active": now != nil]
+        if let now { info["end"] = Int(now.end.rounded(.up)) }
+        NotificationCenter.default.post(name: .playerSkippableChanged, object: nil, userInfo: info)
     }
 
     /// Moves to a fixed number of seconds from the start.
@@ -376,6 +406,7 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
         guard currentMS > 0 else { return }
         noteStreamIsHealthy()
         lastPositionMS = currentMS
+        updateSkippable(atMS: currentMS)
         let currentMinute = currentMS / 1000 / 60
         if currentMinute > lastPublishedMinute {
             lastPublishedMinute = currentMinute
