@@ -66,7 +66,7 @@ internal struct VLCPlayerProfile {
 
     func createPlayer(url: URL, referer: URL?) -> VLCMediaPlayer {
         let player = VLCMediaPlayer()
-        let media = VLCMedia(url: url)
+        let media = VLCMedia(url: LocalHostResolver.resolving(url))
 
         if let referer, !referer.absoluteString.isEmpty {
             media.addOption(":http-referrer=\(referer.absoluteString)")

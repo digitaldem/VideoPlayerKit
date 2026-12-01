@@ -365,4 +365,22 @@ final class VideoPlayerKitTests: XCTestCase {
         XCTAssertNil(breaks.containing(2000))
         XCTAssertNil([SkipRange]().containing(10))
     }
+
+    func testLocalHostIsReplacedKeepingPortPathAndQuery() {
+        let url = URL(string: "http://debian.local:8096/Videos/abc/stream?static=true&api_key=k")!
+        XCTAssertEqual(LocalHostResolver.replacingHost(of: url, with: "192.168.1.167").absoluteString,
+                       "http://192.168.1.167:8096/Videos/abc/stream?static=true&api_key=k")
+    }
+
+    func testOnlyLocalHostsAreResolved() {
+        let url = URL(string: "http://example.com/live/1.ts")!
+        XCTAssertEqual(LocalHostResolver.resolving(url), url)
+    }
+
+    func testAnUnknownLocalHostIsLeftForVLCWithinASecond() {
+        let url = URL(string: "http://no-such-host-\(UUID().uuidString.prefix(8)).local:8096/x")!
+        let began = Date()
+        XCTAssertEqual(LocalHostResolver.resolving(url), url)
+        XCTAssertLessThan(Date().timeIntervalSince(began), 1.5)
+    }
 }
