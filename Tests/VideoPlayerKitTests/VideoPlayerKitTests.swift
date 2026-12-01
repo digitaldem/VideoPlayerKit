@@ -383,4 +383,9 @@ final class VideoPlayerKitTests: XCTestCase {
         XCTAssertEqual(LocalHostResolver.resolving(url), url)
         XCTAssertLessThan(Date().timeIntervalSince(began), 1.5)
     }
+
+    func testARangeThatIsNotANumberIsNeverInside() {
+        let breaks = [SkipRange(start: .nan, end: 100), SkipRange(start: 10, end: .infinity)]
+        XCTAssertNil(breaks.containing(50))
+    }
 }

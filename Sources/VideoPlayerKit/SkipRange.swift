@@ -26,6 +26,6 @@ extension Array where Element == SkipRange {
     /// lands on the end, and a keyframe or two short of it must not leave playback "inside" the
     /// break it just left, offering the same skip again.
     func containing(_ seconds: Double) -> SkipRange? {
-        first { seconds >= $0.start && seconds < $0.end - 1 }
+        first { $0.start.isFinite && $0.end.isFinite && seconds >= $0.start && seconds < $0.end - 1 }
     }
 }

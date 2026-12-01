@@ -100,7 +100,11 @@ struct NSViewVLCPlayer: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: PlayerContainerView, context: Context) {
-        context.coordinator.player?.audio?.isMuted = isMuted
+        // Only on a change; see UIViewVLCPlayer.updateUIViewController.
+        if context.coordinator.isMuted != isMuted {
+            context.coordinator.isMuted = isMuted
+            context.coordinator.player?.audio?.isMuted = isMuted
+        }
         // The breaks can arrive after the player is built; the coordinator ignores an unchanged list.
         context.coordinator.skipRanges = skippable
     }

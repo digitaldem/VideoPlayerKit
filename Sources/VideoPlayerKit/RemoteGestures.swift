@@ -49,6 +49,7 @@ public struct RemoteGestures: UIViewRepresentable {
     public func makeUIView(context: Context) -> UIView {
         let marker = WindowMarker()
         marker.coordinator = context.coordinator
+        context.coordinator.marker = marker
         return marker
     }
 
@@ -63,6 +64,9 @@ public struct RemoteGestures: UIViewRepresentable {
     @MainActor public final class Coordinator: NSObject {
         fileprivate var onArrow: (Arrow) -> Bool
         private weak var window: UIWindow?
+        /// The view that stands for this handler's screen. Asked about before every click, so a
+        /// handler whose screen is gone without a teardown can never keep answering for it.
+        fileprivate weak var marker: UIView?
 
         fileprivate init(_ onArrow: @escaping (Arrow) -> Bool) { self.onArrow = onArrow }
 
@@ -80,6 +84,8 @@ public struct RemoteGestures: UIViewRepresentable {
         }
 
         fileprivate func handle(_ arrow: Arrow) -> Bool { onArrow(arrow) }
+
+        fileprivate func isOnScreen(in window: UIWindow) -> Bool { marker?.window === window }
     }
 
     /// Zero-size and inert; it exists to learn which window the screen is in.
@@ -121,7 +127,7 @@ final class RemotePressWindow: UIWindow {
     }
 
     /// Decides one press event; `true` means swallow it.
-    @MainActor static func take(_ presses: Set<UIPress>) -> Bool {
+    @MainActor static func take(_ presses: Set<UIPress>, in window: UIWindow) -> Bool {
         guard !presses.isEmpty else { return false }
         // Only an event made entirely of left/right presses is ever swallowed, so select, menu and
         // play/pause can never be lost because they arrived alongside an arrow.
@@ -138,6 +144,9 @@ final class RemotePressWindow: UIWindow {
             let id = ObjectIdentifier(press)
             switch press.phase {
             case .began:
+                // A handler that lost its screen without being detached would otherwise take every
+                // arrow in the app -- menus and grids included -- and look like a hang. Dropped here.
+                handlers.removeAll { !$0.isOnScreen(in: window) }
                 if handlers.reversed().contains(where: { $0.handle(arrow) }) { taken.insert(id) } else { swallow = false }
             case .ended, .cancelled:
                 if taken.remove(id) == nil { swallow = false }
@@ -149,7 +158,7 @@ final class RemotePressWindow: UIWindow {
     }
 
     override func sendEvent(_ event: UIEvent) {
-        if let presses = event as? UIPressesEvent, Self.take(presses.allPresses) { return }
+        if let presses = event as? UIPressesEvent, Self.take(presses.allPresses, in: self) { return }
         super.sendEvent(event)
     }
 }

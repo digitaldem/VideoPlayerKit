@@ -125,7 +125,13 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
 
     func updateUIViewController(_ vc: VLCPlayerViewController, context: Context) {
         context.coordinator.controller = vc
-        vc.mediaPlayer?.audio?.isMuted = isMuted
+        // Only on a change. This runs on every SwiftUI update -- progress ticks, the banner -- and
+        // each set is a call into libVLC's audio output on the main thread, which blocks while that
+        // output is wedged. Kept on the coordinator too, which a reload builds the new player from.
+        if context.coordinator.isMuted != isMuted {
+            context.coordinator.isMuted = isMuted
+            vc.mediaPlayer?.audio?.isMuted = isMuted
+        }
         // The breaks can arrive after the player is built; the coordinator ignores an unchanged list.
         context.coordinator.skipRanges = skippable
     }

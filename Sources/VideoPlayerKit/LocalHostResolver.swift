@@ -19,9 +19,14 @@ enum LocalHostResolver {
     /// Long enough that seeks and reloads in one viewing reuse the answer, short enough that a
     /// server given a new DHCP lease is found again on the next thing played.
     private static let ttl: TimeInterval = 300
-    /// The lookup normally takes milliseconds. A host that is down must not hold up opening the
-    /// player, so past this the URL goes to VLC unchanged and VLC looks it up as it always did.
-    private static let maxWait: TimeInterval = 1
+    /// The lookup takes 5 ms warm and about 100 ms cold. It runs while the player is being built on
+    /// the main thread, so a host that is down must not hold that up: past this the URL goes to VLC
+    /// unchanged and VLC looks it up as it always did.
+    private static let maxWait: TimeInterval = 0.3
+    /// After a miss, how long to go straight to VLC rather than wait again -- a stream that keeps
+    /// failing reloads several times, and each reload would otherwise freeze the screen once more.
+    private static let missTTL: TimeInterval = 30
+    nonisolated(unsafe) private static var misses: [String: Date] = [:]
 
     /// `url` with a `.local` host replaced by its IPv4 address; any other URL, or one whose host
     /// cannot be found in time, unchanged.
@@ -40,8 +45,10 @@ enum LocalHostResolver {
     private static func address(for host: String) -> String? {
         lock.lock()
         let hit = cache[host]
+        let missed = misses[host]
         lock.unlock()
         if let hit, Date().timeIntervalSince(hit.at) < ttl { return hit.address }
+        if let missed, Date().timeIntervalSince(missed) < missTTL { return hit?.address }
 
         let done = DispatchSemaphore(value: 0)
         let found = Found()
@@ -51,6 +58,9 @@ enum LocalHostResolver {
         }
         // On a timeout a stale answer is still better than the five-second wait.
         guard done.wait(timeout: .now() + maxWait) == .success, let address = found.address else {
+            lock.lock()
+            misses[host] = Date()
+            lock.unlock()
             return hit?.address
         }
         lock.lock()
