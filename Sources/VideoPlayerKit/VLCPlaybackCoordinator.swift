@@ -16,6 +16,8 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
     var url: URL?
     var referer: URL?
     var profile: VideoPlayerProfile?
+    /// Kept for a reload, which builds a new player and must start it as far back as the first.
+    var liveDelay: Int?
     var isMuted = false
     var seekInterval = 30
 

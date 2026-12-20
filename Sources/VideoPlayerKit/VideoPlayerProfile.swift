@@ -67,7 +67,15 @@ internal struct VLCPlayerProfile {
     /// `startAt` opens the media that many seconds in. Resuming by seeking once playback has begun
     /// costs a second buffer fill (1.5 s measured over the LAN with VLC 3.0.24, on top of 2.4 s to
     /// start) and shows the first frames of the start on the way.
-    func createPlayer(url: URL, referer: URL?, startAt: Int? = nil) -> VLCMediaPlayer {
+    ///
+    /// `liveDelay` starts a live HLS stream that many seconds behind its newest segment. VLC's own
+    /// is 15. A server that transcodes as it goes runs barely ahead of real time once it has caught
+    /// up: ErsatzTV (HLS Segmenter, initial segment count 6), measured on 20 Dec 2026, bursts about
+    /// 40 s of 4 s segments at the start and then makes one every 4 s, which leaves a player that
+    /// joins near the live edge 1.9 s ahead of the transcoder for good -- less than the 7 s
+    /// live-caching wants, so it stalls briefly over and over. Started at the front of what the
+    /// burst made instead, it keeps that lead for the whole session.
+    func createPlayer(url: URL, referer: URL?, startAt: Int? = nil, liveDelay: Int? = nil) -> VLCMediaPlayer {
         let player = VLCMediaPlayer()
         let media = VLCMedia(url: LocalHostResolver.resolving(url))
 
@@ -82,6 +90,12 @@ internal struct VLCPlayerProfile {
         }
 
         media.addOptions(options)
+        if let liveDelay, liveDelay > 0 {
+            media.addOption(":adaptive-livedelay=\(liveDelay * 1000)")
+            // VLC buffers no more than adaptive-maxbuffer (30 s by default) ahead, so a longer delay
+            // raises it to match rather than being cut short by it.
+            if liveDelay > 30 { media.addOption(":adaptive-maxbuffer=\((liveDelay + 10) * 1000)") }
+        }
         if let startAt, startAt > 0 { media.addOption(":start-time=\(startAt)") }
         player.media = media
         return player

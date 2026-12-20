@@ -22,8 +22,11 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
     let skippable: [SkipRange]
     /// Seconds from the start to open at -- a resume point. Read once, when the player is built.
     let startAt: Int?
+    /// Seconds behind the newest segment a live HLS stream starts at; nil keeps VLC's 15. Read for
+    /// live streams only (VLCPlayerProfile.createPlayer says why it exists).
+    let liveDelay: Int?
 
-    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil) {
+    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil, liveDelay: Int? = nil) {
         self.profile = profile
         self.url = URL(string: url) ?? URL(string: "https://invalid-url")!
         self.referer = URL(string: referer)
@@ -32,6 +35,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
         self.seekInterval = seekInterval
         self.skippable = skippable
         self.startAt = startAt
+        self.liveDelay = liveDelay
     }
 
     func makeUIViewController(context: Context) -> VLCPlayerViewController {
@@ -47,7 +51,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
 
         let controller = VLCPlayerViewController()
         controller.seekInterval = seekInterval
-        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt)
+        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt, liveDelay: isLive ? liveDelay : nil)
 
         let isLiveStream = self.isLive
         controller.onSeek = { [weak coordinator = context.coordinator] interval in
@@ -66,6 +70,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
         context.coordinator.profile = profile
         context.coordinator.url = url
         context.coordinator.referer = referer
+        context.coordinator.liveDelay = isLive ? liveDelay : nil
         context.coordinator.isLive = isLive
         context.coordinator.isMuted = isMuted
         context.coordinator.seekInterval = seekInterval
@@ -267,7 +272,7 @@ struct UIViewVLCPlayer: UIViewControllerRepresentable {
                 userInfo: ["url": url as Any]
             )
 
-            let newPlayer = profile.vlc.createPlayer(url: url, referer: referer)
+            let newPlayer = profile.vlc.createPlayer(url: url, referer: referer, liveDelay: liveDelay)
             controller.mediaPlayer = newPlayer
 
             newPlayer.drawable = controller.view
