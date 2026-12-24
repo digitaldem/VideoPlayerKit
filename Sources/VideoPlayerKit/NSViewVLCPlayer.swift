@@ -22,8 +22,11 @@ struct NSViewVLCPlayer: NSViewRepresentable {
     /// Seconds behind the newest segment a live HLS stream starts at; nil keeps VLC's 15. Read for
     /// live streams only (VLCPlayerProfile.createPlayer says why it exists).
     let liveDelay: Int?
+    /// Milliseconds of network and live caching for this stream, replacing the profile's 7000; nil keeps
+    /// the profile's. For sources that deliver steadily, where a deep cache only lengthens the start.
+    let caching: Int?
 
-    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil, liveDelay: Int? = nil) {
+    init(profile: VideoPlayerProfile, url: String, referer: String, isLive: Bool, isMuted: Bool, seekInterval: Int, skippable: [SkipRange] = [], startAt: Int? = nil, liveDelay: Int? = nil, caching: Int? = nil) {
         self.profile = profile
         self.url = URL(string: url) ?? URL(string: "https://invalid-url")!
         self.referer = URL(string: referer)
@@ -33,13 +36,14 @@ struct NSViewVLCPlayer: NSViewRepresentable {
         self.skippable = skippable
         self.startAt = startAt
         self.liveDelay = liveDelay
+        self.caching = caching
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> PlayerContainerView {
         let containerView = PlayerContainerView()
-        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt, liveDelay: isLive ? liveDelay : nil)
+        let player = profile.vlc.createPlayer(url: url, referer: referer, startAt: isLive ? nil : startAt, liveDelay: isLive ? liveDelay : nil, caching: caching)
 
         player.drawable = containerView
         player.audio?.isMuted = isMuted
@@ -50,6 +54,7 @@ struct NSViewVLCPlayer: NSViewRepresentable {
         context.coordinator.url = url
         context.coordinator.referer = referer
         context.coordinator.liveDelay = isLive ? liveDelay : nil
+        context.coordinator.caching = caching
         context.coordinator.isLive = isLive
         context.coordinator.isMuted = isMuted
         context.coordinator.seekInterval = seekInterval
@@ -168,7 +173,7 @@ struct NSViewVLCPlayer: NSViewRepresentable {
                 userInfo: ["url": url as Any]
             )
 
-            let newPlayer = profile.vlc.createPlayer(url: url, referer: referer, liveDelay: liveDelay)
+            let newPlayer = profile.vlc.createPlayer(url: url, referer: referer, liveDelay: liveDelay, caching: caching)
             newPlayer.drawable = containerView
             newPlayer.audio?.isMuted = isMuted
 

@@ -75,7 +75,7 @@ internal struct VLCPlayerProfile {
     /// joins near the live edge 1.9 s ahead of the transcoder for good -- less than the 7 s
     /// live-caching wants, so it stalls briefly over and over. Started at the front of what the
     /// burst made instead, it keeps that lead for the whole session.
-    func createPlayer(url: URL, referer: URL?, startAt: Int? = nil, liveDelay: Int? = nil) -> VLCMediaPlayer {
+    func createPlayer(url: URL, referer: URL?, startAt: Int? = nil, liveDelay: Int? = nil, caching: Int? = nil) -> VLCMediaPlayer {
         let player = VLCMediaPlayer()
         let media = VLCMedia(url: LocalHostResolver.resolving(url))
 
@@ -89,7 +89,17 @@ internal struct VLCPlayerProfile {
             media.addOption(":http-user-agent=\(Self.browserUserAgent)")
         }
 
-        media.addOptions(options)
+        // `caching` replaces the profile's network and live caching for one stream. The 7000 above is
+        // set for internet sources; a LAN source that delivers at real time does not need it, and every
+        // second of it is a second of spinner at the start. Measured 24 Dec 2026 on ErsatzTV's MPEG-TS
+        // with VLC 3.0.24: at 7000 the fill took 6.5 s after the first byte, at 2000 it took 1.6 s, with
+        // no rebuffers over 2.5 minutes on an HD channel or an SD one.
+        var opts = options
+        if let caching, caching > 0 {
+            opts["network-caching"] = caching
+            opts["live-caching"] = caching
+        }
+        media.addOptions(opts)
         if let liveDelay, liveDelay > 0 {
             media.addOption(":adaptive-livedelay=\(liveDelay * 1000)")
             // VLC buffers no more than adaptive-maxbuffer (30 s by default) ahead, so a longer delay
