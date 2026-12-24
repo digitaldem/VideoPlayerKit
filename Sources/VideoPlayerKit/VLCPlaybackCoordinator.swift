@@ -221,7 +221,9 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
         stallWatchdog = nil
         guard let mediaPlayer, activePlayerID == ObjectIdentifier(mediaPlayer) else { return }
         let state = mediaPlayer.state
-        guard state == .opening || state == .buffering else { return }
+        // A stream that reached `.playing` but whose clock has never moved is stalled too: libVLC says
+        // playing as soon as the first picture decodes, so that state alone does not mean pictures flow.
+        guard state == .opening || state == .buffering || !didSendPlaybackEvent else { return }
         print("⏱️ VLC Player: stalled for \(stallTimeoutSeconds)s, aborting")
         recoverOrReportFailure(reason: "stalled")
     }
@@ -324,8 +326,13 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
 
         case .esAdded:
             print("➕ VLC Player: elementary stream added")
-            cancelStallWatchdog()
-            noteStreamIsHealthy()
+            // Not proof of life before the clock has moved (see handleTimeChanged): until then the
+            // watchdog stays armed and the retry budget is not refilled, or a stream that opens but
+            // never plays would reset its own budget on every reload and retry for ever.
+            if didSendPlaybackEvent {
+                cancelStallWatchdog()
+                noteStreamIsHealthy()
+            }
 
         case .playing:
             print("▶️ VLC Player: stream playing")
@@ -333,8 +340,11 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
             #if os(iOS) || os(tvOS)
             AudioSessionHold.shared.release()
             #endif
-            cancelStallWatchdog()
-            noteStreamIsHealthy()
+            // As for .esAdded: only after the clock has moved once. Back from a pause or a rebuffer it has.
+            if didSendPlaybackEvent {
+                cancelStallWatchdog()
+                noteStreamIsHealthy()
+            }
             // Put a recovered file back where it was. Only ever set for non-live media, and cleared
             // immediately so a later genuine seek is not fought over.
             if resumeAfterReloadMS > 0 {
@@ -393,9 +403,10 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
     }
 
     private func handleTimeChanged(currentMS: Int) {
-        // Real progress means the stream is alive, whatever state libVLC last reported.
-        cancelStallWatchdog()
+        // Real progress means the stream is alive, whatever state libVLC last reported. A report of 0
+        // is not progress: that is where the clock sits while libVLC fills its cache.
         guard currentMS > 0 else { return }
+        cancelStallWatchdog()
         noteStreamIsHealthy()
         // Playback has started when the clock first moves, not at `.playing` or `.esAdded`. libVLC
         // reports both as soon as the stream opens and the first picture decodes, then holds that picture
