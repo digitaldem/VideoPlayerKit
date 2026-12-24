@@ -326,14 +326,6 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
             print("➕ VLC Player: elementary stream added")
             cancelStallWatchdog()
             noteStreamIsHealthy()
-            if isHLS, !didSendPlaybackEvent {
-                didSendPlaybackEvent = true
-                NotificationCenter.default.post(
-                    name: .playerPlaybackStarted,
-                    object: nil,
-                    userInfo: ["url": url as Any]
-                )
-            }
 
         case .playing:
             print("▶️ VLC Player: stream playing")
@@ -355,16 +347,9 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
                 object: nil,
                 userInfo: ["url": url as Any]
             )
-            if !isHLS, !didSendPlaybackEvent {
-                if totalMinutes == 0 {
-                    totalMinutes = (totalLengthMs ?? 0) / 1000 / 60
-                }
-                didSendPlaybackEvent = true
-                NotificationCenter.default.post(
-                    name: .playerPlaybackStarted,
-                    object: nil,
-                    userInfo: ["url": url as Any]
-                )
+            // Known by now for a file; announced with the first clock movement (handleTimeChanged).
+            if !isHLS, totalMinutes == 0 {
+                totalMinutes = (totalLengthMs ?? 0) / 1000 / 60
             }
 
         case .paused:
@@ -412,6 +397,20 @@ class VLCPlaybackCoordinator: NSObject, VLCMediaPlayerDelegate {
         cancelStallWatchdog()
         guard currentMS > 0 else { return }
         noteStreamIsHealthy()
+        // Playback has started when the clock first moves, not at `.playing` or `.esAdded`. libVLC
+        // reports both as soon as the stream opens and the first picture decodes, then holds that picture
+        // still while it fills its cache: measured on 24 Dec 2026 against ErsatzTV's MPEG-TS, the time
+        // stayed at 0 for the whole 6.6 s fill and began counting the moment buffering finished. Hiding
+        // the spinner on either event left that first frame frozen on screen for the fill. Announced
+        // here, the spinner stays up until the picture moves.
+        if !didSendPlaybackEvent {
+            didSendPlaybackEvent = true
+            NotificationCenter.default.post(
+                name: .playerPlaybackStarted,
+                object: nil,
+                userInfo: ["url": url as Any]
+            )
+        }
         lastPositionMS = currentMS
         updateSkippable(atMS: currentMS)
         let currentMinute = currentMS / 1000 / 60
